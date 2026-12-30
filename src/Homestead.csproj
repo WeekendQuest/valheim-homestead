@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net471</TargetFramework>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <LangVersion>latest</LangVersion>
+    <Version>0.3.1</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <PublishRepositoryUrl>false</PublishRepositoryUrl>
+    <Authors>WeekendQuest</Authors>
+    <Copyright>Copyright (c) 2026 WeekendQuest Contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Managed Condition="'$(Managed)'==''">$(MSBuildProjectDirectory)/../.deps/lib/net46</Managed>
+    <Core Condition="'$(Core)'==''">$(MSBuildProjectDirectory)/../.deps/BepInExPack_Valheim/BepInEx/core</Core>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Avoid embedding the local PDB path or private source links in published binaries. -->
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(Core)/BepInEx.dll;$(Core)/0Harmony.dll;$(Managed)/assembly_*.dll;$(Managed)/UnityEngine*.dll;$(Managed)/Unity.TextMeshPro.dll;$(Managed)/SoftReferenceableAssets.dll;$(Managed)/Splatform.dll;$(Managed)/netstandard.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

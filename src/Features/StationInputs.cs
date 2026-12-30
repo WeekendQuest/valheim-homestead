@@ -1,0 +1,31 @@
+using System;
+using System.Collections.Generic;
+
+namespace Homestead
+{
+    internal static class StationInputs
+    {
+        internal static string Choose(IEnumerable<string> accepted, Func<string, bool> carried,
+            Func<string, bool> stocked, bool kiln, out string reason)
+        {
+            reason = "backpack";
+            foreach (var name in accepted)
+                if (carried(name)) return null;
+
+            string chosen = null;
+            foreach (var name in accepted)
+            {
+                if (kiln && name != "$item_wood") continue;
+                if (chosen == name || !stocked(name)) continue;
+                if (chosen != null)
+                {
+                    reason = "ambiguous";
+                    return null;
+                }
+                chosen = name;
+            }
+            reason = chosen == null ? "no-stock" : "chest";
+            return chosen;
+        }
+    }
+}

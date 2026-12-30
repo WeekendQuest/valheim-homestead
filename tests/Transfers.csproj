@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Supply/*.cs" />
+    <Compile Include="../src/Diagnostics/*.cs" />
+    <Compile Include="../src/Chests/DiscoveryPolicy.cs;../src/Chests/StockSnapshot.cs;../src/Chests/SupplyContainers.cs" />
+    <Compile Include="../src/Features/BuildingSupply.cs;../src/Features/CraftPlanner.cs;../src/Features/StationInputs.cs" />
+    <Compile Include="../src/UI/ChestStatus.cs;../src/Achievements/AchievementPolicy.cs" />
+  </ItemGroup>
+</Project>
