@@ -18,6 +18,7 @@ static void Run(string name, Action<Player, Inventory> test)
 {
     Console.WriteLine(name);
     SupplyTransfer.Abandon();
+    StationSelection.Reset();
     SupplyScope.Reset();
     SupplyContainers.Clear();
     ChestStatus.Clear();
@@ -51,6 +52,31 @@ Run("Building", (p, pack) =>
     SupplyTransfer.End(a, true);
     Check(pack.Wood == 0 && far.GetInventory().Wood == 5 && near.GetInventory().Wood == 0, "Successful build costs exactly four");
     Check(outside.GetInventory().Wood == 20 && busy.GetInventory().Wood == 10, "Excluded chests untouched");
+});
+
+Run("Partial stack transfer", (p, pack) =>
+{
+    var source = Chest(1, 4).GetInventory();
+    var wood = source.GetAllItems().Single();
+    pack.AddItem(new() { m_stack = 49 });
+    pack.Full = true;
+    int inserted = 0;
+    InventoryMoves.Move(wood, wood.Clone(), source, pack, 4, ref inserted);
+    Check(inserted == 1 && pack.Wood == 50 && source.Wood == 3,
+        "Partial merge puts the three rejected units back in the chest");
+});
+
+Run("Cancelled placement with no empty slots", (p, pack) =>
+{
+    var source = Chest(1, 4).GetInventory();
+    pack.AddItem(new() { m_stack = 3, m_shared = new() { m_maxStackSize = 4 } });
+    source.GetAllItems().Single().m_shared.m_maxStackSize = 4;
+    pack.Full = true;
+    var action = SupplyTransfer.Begin(p);
+    Check(BuildingSupply.EnsurePieceRequirements(action, new Piece()) && pack.Wood == 4 && source.Wood == 3,
+        "Placement fills the last space in an existing stack");
+    SupplyTransfer.End(action, true);
+    Check(pack.Wood == 3 && source.Wood == 4, "Cancellation refunds only the merged unit");
 });
 
 Run("Full backpack", (p, pack) =>
@@ -396,3 +422,100 @@ var records = File.ReadAllLines(Directory.GetFiles(privacyLogs).Single());
 Check(records.Length == 2 && records[0].Contains("forged-record") && records[1].Contains("summary"),
     "Embedded line breaks cannot create additional log entries");
 Check(!SessionLog.Enabled, "Closed diagnostics stop recording");
+
+static ItemDrop Ingredient(string name, int amount)
+{
+    var item = new ItemDrop();
+    item.m_itemData.m_shared.m_name = name;
+    item.m_itemData.m_stack = amount;
+    return item;
+}
+
+Run("Ingredient cycling", (player, pack) =>
+{
+    var tin = Ingredient("Tin", 2);
+    var copper = Ingredient("Copper", 1);
+    var ores = new[] { tin, copper, tin, Ingredient("Silver", 1) };
+    var chest = Chest(1, 0).GetInventory();
+    chest.AddItem(tin.m_itemData.Clone());
+    chest.AddItem(copper.m_itemData.Clone());
+    var smelter = new Smelter { m_conversion = ores.Select(i => new Conversion(i)).ToList() };
+    var input = smelter.m_addOreSwitch = new Switch { Parent = smelter };
+    player.Hover = input;
+    Check(StationSelection.Resolve(input) == smelter &&
+        StationSelection.Resolve(new Switch { Parent = smelter }) == null, "Only ore input can cycle");
+    SupplyAction action = null;
+    StationSupply.PullOne(player, smelter, ores, ref action);
+    Check(action == null && StationSelection.For(smelter) == null, "Ambiguous use never silently selects");
+    Check(!StationSelection.AllowUse(player, input, false), "Shift + Use consumes the key press");
+    Check(!StationSelection.AllowUse(player, input, true) && !StationSelection.AllowUse(player, null, true),
+        "Holding Use after releasing Shift does not advance or submit");
+    Check(StationSelection.AllowUse(player, null, false), "Fresh normal Use reaches vanilla");
+    Check(StationSelection.AllowUse(player, new Switch { Parent = smelter }, false),
+        "Shift + Use on a fuel switch reaches vanilla");
+    StationSelection.CheckFocus();
+    Check(StationSelection.For(smelter) == "Tin" && StationSelection.Hover(smelter).Contains("1/2"),
+        "Cycle ignores duplicate and missing inputs");
+    StationSelection.Cycle(player, smelter);
+    Check(StationSelection.For(smelter) == "Copper" && StationSelection.Hover(smelter).Contains("2/2") &&
+          pack.GetAllItems().Count == 0 && chest.GetAllItems().Sum(x => x.m_stack) == 3,
+        "Cycle displays the next input without consuming");
+    StationSelection.Cycle(player, smelter);
+    Check(StationSelection.For(smelter) == "Tin", "Cycle wraps");
+    StationSelection.Cycle(player, smelter);
+    StationSupply.PullOne(player, smelter, ores, ref action);
+    Check(pack.GetAllItems().Single().m_shared.m_name == "Copper", "Only selected input staged");
+    SupplyTransfer.End(action, true);
+    StationSelection.Settle(action);
+    Check(StationSelection.Hover(smelter).Contains("Copper (1)") && !pack.GetAllItems().Any(),
+        "Rejected staging preserves count and selection");
+    action = null;
+    StationSupply.PullOne(player, smelter, ores, ref action);
+    var before = SupplyTransfer.DebitBaseline(pack, "Copper");
+    pack.RemoveItem(pack.GetAllItems().Single(), 1);
+    SupplyTransfer.RecordDebit(pack, "Copper", before);
+    SupplyTransfer.End(action, true);
+    StationSelection.Settle(action);
+    action = null;
+    StationSupply.PullOne(player, smelter, ores, ref action);
+    Check(action == null && StationSelection.Hover(smelter).Contains("Copper (0)") &&
+          chest.GetAllItems().Sum(x => x.m_stack) == 2, "Depletion stops instead of switching");
+    Check(!StationSelection.AllowUse(player, null, true), "Depletion blocks held-key repeats");
+    StationSelection.Cycle(player, smelter);
+    Check(StationSelection.For(smelter) == "Tin" && StationSelection.For(new Smelter()) == null,
+        "Manual cycle after depletion, scoped to one station");
+    player.Hover = null;
+    StationSelection.CheckFocus();
+    Check(StationSelection.For(smelter) == null, "Looking away forgets the selection");
+    smelter.name = "charcoal_kiln(Clone)";
+    Check(!StationSelection.Resolve(input), "No cycling into special woods");
+});
+
+Run("Station selection guards", (player, pack) =>
+{
+    var items = new[] { Ingredient("Wood", 1), Ingredient("Other", 1) };
+    var conversions = items.Select(i => new Conversion(i)).ToList();
+    var station = new Fermenter { m_conversion = conversions };
+    var rack = new CookingStation { m_conversion = conversions };
+    Check(StationSelection.Resolve(station) == station && StationSelection.Resolve(rack) == rack,
+        "Fermenter and cooking rack inputs recognised");
+    rack.m_addFoodSwitch = new Switch { Parent = rack };
+    Check(StationSelection.Resolve(rack.m_addFoodSwitch) == rack && !StationSelection.Resolve(rack),
+        "Oven selection uses only its food switch");
+    Chest(2, 4);
+    station.View.Owner = false;
+    StationSelection.Cycle(player, station);
+    Check(StationSelection.For(station) == null, "Remote ownership blocks selection");
+    station.View.Owner = true;
+    pack.AddItem(items[1].m_itemData.Clone());
+    StationSelection.Cycle(player, station);
+    Check(StationSelection.For(station) == null, "Backpack priority preserved");
+    pack.GetAllItems().Clear();
+    SupplyAction action = null;
+    StationSupply.PullOne(player, station, items, ref action);
+    Check(StationSelection.For(station) == "Wood" && pack.Wood == 1, "Only available choice works immediately");
+    SupplyTransfer.End(action, true);
+    StationSelection.Settle(action);
+    StationSelection.Reset();
+    Check(StationSelection.For(station) == null, "Session reset removes selection");
+});

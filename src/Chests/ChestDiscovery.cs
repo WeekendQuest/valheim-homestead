@@ -38,6 +38,7 @@ namespace Homestead
 
         internal static void Reset(bool clearExclusions = false)
         {
+            StationSelection.Reset();
             if (clearExclusions) Exclusions.Clear();
             scannedAt = float.NegativeInfinity;
             Candidates.Clear();

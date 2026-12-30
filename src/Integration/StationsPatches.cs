@@ -30,6 +30,7 @@ namespace Homestead
             if (action != null)
                 SessionLog.Write($"action={action.TraceId} station-result vanilla={accepted} staged={action.Ledger.Count}");
             SupplyTransfer.End(action, exception == null);
+            StationSelection.Settle(action);
             if (action == null || accepted || exception != null || action.Ledger.Count > 0) return;
             if (action.InventoryFull) SupplyTransfer.ShowShortage(action);
         }
@@ -71,7 +72,7 @@ namespace Homestead
             if (Full(__instance, "input", SmelterQueueSize(__instance), __instance.m_maxOre)) return;
             var accepted = __instance.m_conversion.Select(conversion => conversion?.m_from);
             StationSupply.PullOne((Player)user, __instance, accepted, ref __state,
-                __instance.gameObject.name.StartsWith("charcoal_kiln", StringComparison.OrdinalIgnoreCase));
+                StationSelection.IsKiln(__instance));
         }
 
         [HarmonyFinalizer]

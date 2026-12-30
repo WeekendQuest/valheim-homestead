@@ -5,7 +5,17 @@ namespace UnityEngine
     {
         public static implicit operator bool(Entity obj) => obj != null;
         public Entity transform => this;
+        public Entity Parent { get; set; }
+        public bool IsChildOf(Entity other) => this == other || (Parent != null && Parent.IsChildOf(other));
         public Vector3 position;
+    }
+    class Component : Entity
+    {
+        public string name = "station";
+        public Component gameObject => this;
+        public Homestead.ZNetView View = new();
+        public T GetComponent<T>() where T : class => View as T;
+        public T GetComponentInParent<T>() where T : class => Parent as T;
     }
     record struct Vector3(float x, float y = 0, float z = 0)
     {
@@ -27,13 +37,33 @@ namespace Homestead
 {
     using UnityEngine;
     static class Game { public static int m_worldLevel = 1; }
-    class MessageHud { public enum MessageType { Center } }
+    class MessageHud { public enum MessageType { Center, TopLeft } }
+    class Localization
+    {
+        public static readonly Localization instance = new();
+        public string Localize(string text) => text;
+    }
+    class ZNetView : Entity
+    {
+        public bool Owner = true;
+        public bool IsOwner() => Owner;
+        public bool IsValid() => true;
+    }
+    class InventoryGui { public static bool IsVisible() => false; }
+    class Switch : Component { }
+    record Conversion(ItemDrop m_from);
+    class Station : Component { public List<Conversion> m_conversion = new(); }
+    class Fermenter : Station { }
+    class Smelter : Station { public Switch m_addOreSwitch; }
+    class CookingStation : Station { public Switch m_addFoodSwitch; }
     class Recipe { public Piece.Requirement[] m_resources = { new() }; }
     class CraftingStation { public bool m_upgrader = false; }
     class Player : Entity
     {
         public CraftingStation GetCurrentCraftingStation() => null;
         public static Player m_localPlayer;
+        public Entity Hover;
+        public Entity GetHoverObject() => Hover;
         readonly Inventory inventory = new();
         public Inventory GetInventory() => inventory;
         public bool IsItemEquiped(ItemDrop.ItemData item) => false;
@@ -80,7 +110,22 @@ namespace Homestead
         public List<ItemDrop.ItemData> GetAllItems() =>
             FailRead ? throw new InvalidOperationException("Inventory unavailable") : items;
         public int GetEmptySlots() => Full ? 0 : 10;
-        public void AddItem(ItemDrop.ItemData item) { if (!Full) items.Add(item); }
+        public void AddItem(ItemDrop.ItemData item)
+        {
+            if (!Full) { items.Add(item); return; }
+            // With no empty slots, a compatible stack can still accept part of a transfer.
+            foreach (var stack in items)
+            {
+                if (stack.m_shared.m_name != item.m_shared.m_name || stack.m_quality != item.m_quality ||
+                    stack.m_worldLevel != item.m_worldLevel || stack.m_cheated != item.m_cheated) continue;
+                int room = stack.m_shared.m_maxStackSize - stack.m_stack;
+                if (room <= 0) continue;
+                int accepted = Math.Min(room, item.m_stack);
+                stack.m_stack += accepted;
+                item.m_stack -= accepted;
+                if (item.m_stack == 0) break;
+            }
+        }
         public void RemoveItem(ItemDrop.ItemData item, int count)
         {
             if (count > item.m_stack) throw new Exception("Overdraw");

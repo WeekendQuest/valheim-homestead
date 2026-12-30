@@ -1,5 +1,11 @@
 # Homestead changelog
 
+## 0.4.0
+
+- Press Shift + Use to cycle compatible chest ingredients on supported station inputs. Press Use to submit the selection.
+- Show the selected ingredient and stock on hover. Stop when it runs out, including during held interactions.
+- Keep fuel switches, backpack priority, explicit item use and kiln wood protection unchanged.
+
 ## 0.3.1
 
 - Removed local build paths and source revision metadata from the release DLL.

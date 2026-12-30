@@ -1,38 +1,61 @@
-# Homestead 0.3.1
+# Homestead 0.4.0 for Valheim
 
-A client-side Valheim mod for crafting, hammer building and manually supplying stations from nearby chests. Supply starts **off** each session. Nothing runs production for you.
+**Less hauling. More Viking.** Craft, build and feed stations from chests within 10 metres. Your backpack goes first, then the nearest eligible chest. You still do the work.
 
 ## Install on Windows
 
-1. Close Valheim. Back up your character and world before testing.
-2. Install [BepInExPack Valheim 5.4.2360](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/) following its manual instructions.
-3. Extract the release ZIP into `Valheim/BepInEx/plugins/`. Check that `Homestead/Homestead.dll` is directly inside that folder. Replace any earlier Homestead copy. Avoid combining it with Automatics or other chest mods.
-4. Start Valheim, join a private world and press **F8** with all menus closed. Place some wood in a player-built chest, close it and equip your hammer. The material count should include the wood.
+1. Close Valheim and back up your saves. Install [BepInExPack Valheim 5.4.2360](https://thunderstore.io/c/valheim/p/denikson/BepInExPack_Valheim/) using its manual instructions.
+2. Download [Homestead-0.4.0.zip](https://github.com/WeekendQuest/valheim-homestead/releases/download/v0.4.0/Homestead-0.4.0.zip) from Releases. Skip the source archives.
+3. Extract into `Valheim/BepInEx/plugins/`. You should have exactly one copy at `Valheim/BepInEx/plugins/Homestead/Homestead.dll`.
 
-To uninstall, exit the game and remove the Homestead folder. F8 controls chest supply only. For vanilla play, disable the mod loader before launching.
+**Try it** — Join a private world. Put wood in a chest, close it and press **F8** with menus closed. Equip your hammer and check the wood count for a wall. Skål!
 
 ## Controls
 
-- **F8** toggles supply within 10 metres of your character, including height.
-- **Ctrl+F8** excludes or restores the chest you are aiming at.
-- **Shift+F8** clears exclusions. Portal travel keeps your settings. Rejoining resets them.
+- **F8** — Toggle supply. Starts off each session.
+- **Ctrl + F8** — Exclude or restore the chest under your crosshair.
+- **Shift + F8** — Clear all exclusions. Portals keep your settings. Rejoining resets them.
+- **Shift + E** — Cycle chest ingredients at a station. Check the choice and count on hover.
+- **E** — Add one. If several fit, choose first. Cycling spends nothing.
 
-Your pack pays first, then the nearest eligible chests. Building and station inputs need room in your pack. Use the normal station controls. If several inputs fit, carry the one you want. Kilns take only ordinary wood from chests. Recipes with alternative ingredients use vanilla behaviour.
+**Public beta** · Ask before using on servers. Shared chests count too. Multiplayer is experimental. Homestead changes achievement eligibility by default, even with supply off.
 
-## Before joining a server
+<details>
+<summary>Station tips and missing materials</summary>
 
-Use only with permission. Shared chests can be used. Access, ward and busy checks apply. Your client must own the chest and any station being supplied on the network. Open and close an accessible chest normally if needed. Other players need no plugin. Simultaneous access and disconnect recovery are still experimental.
+Aim at the input on a smelter, blast furnace, cooking rack, oven or fermenter. Empty compatible items from your pack first. Use your bound Use key in place of E. Release both keys before adding an item. Cycling requires a keyboard.
 
-**Achievements** — With Homestead as the only BepInEx plugin, the default setting permits progress despite the modded flag, even with F8 off. Character, world, item and event cheat checks remain. Set `AllowHomesteadOnly = false` under `[Achievements]` to keep the game's original eligibility rules. Steam unlocks are not guaranteed.
+When stock runs out, choose again. Looking away, opening inventory, changing exclusions or teleporting clears the choice. Fuel uses normal controls. Kilns only take ordinary wood from chests.
 
-## Settings and feedback
+Distance includes height. Just built a chest? Give it three seconds and try again. Leave room in your pack for building and station inputs. Recipes with alternative ingredients follow vanilla rules. Avoid combining Homestead with Automatics or other chest mods.
 
-After the first launch, exit and edit `BepInEx/config/nz.homestead.chests.cfg`. Set `RangeMetres` under `[Supply]` to 1–20. Session logs default to off on fresh installs. For troubleshooting, set `SessionLogs = true` under `[Diagnostics]` and restart.
+</details>
 
-Report the mod and game versions, steps, expected result and actual item counts. Share only relevant redacted lines from `BepInEx/HomesteadLogs/`. Keep account IDs, server addresses, local paths and full game logs private.
+<details>
+<summary>Multiplayer and achievements</summary>
 
-## Development
+Other players need no plugin. Ward, access and busy checks apply. Your client needs network ownership of the chest and station. Try opening and closing an accessible chest. Avoid simultaneous use. Disconnect recovery is experimental.
 
-On Windows with PowerShell 7, .NET 8 SDK and the .NET Framework 4.7.1 targeting pack, run `./build.ps1`. It verifies pinned dependencies, builds, runs offline tests and packages the release in `dist/`. Run `dotnet run --project tests -c Release` for inventory simulations alone. Unity, Steam and multiplayer need in-game checks.
+As the only BepInEx plugin, Homestead allows progress despite the modded flag. Character, world, item and event cheat checks still apply. Steam unlocks aren't guaranteed. For vanilla eligibility, set `AllowHomesteadOnly = false` under `[Achievements]`.
+
+</details>
+
+<details>
+<summary>Settings, feedback and uninstall</summary>
+
+After first launch, exit and edit `BepInEx/config/nz.homestead.chests.cfg`. Adjust `RangeMetres` under `[Supply]` (1–20). Restart to apply.
+
+For troubleshooting, enable `SessionLogs = true` under `[Diagnostics]` and restart. Logs default to off. Report versions, steps and expected vs actual counts. Share only redacted excerpts from `BepInEx/HomesteadLogs/`. Remove IDs, server addresses and local paths.
+
+To uninstall, close Valheim and remove `BepInEx/plugins/Homestead/`. For vanilla play, disable the loader before launching. F8 only toggles supply.
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+On Windows with PowerShell 7, .NET 8 SDK and the .NET Framework 4.7.1 targeting pack, run `./build.ps1`. It checks dependencies, builds, runs offline tests and packages the ZIP in `dist/`. Unity, Steam and multiplayer require in-game testing.
+
+</details>
 
 [MIT licence](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Changelog](CHANGELOG.md)

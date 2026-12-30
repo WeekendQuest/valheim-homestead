@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Homestead
 {
-    [BepInPlugin(Id, "Homestead", "0.3.1")]
+    [BepInPlugin(Id, "Homestead", "0.4.0")]
     [BepInIncompatibility("net.eidee.valheim.automatics")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -55,6 +55,7 @@ namespace Homestead
         {
             if (!ready) return;
             UpdateSession();
+            StationSelection.CheckFocus();
             ReportEligibility();
             RefreshPreview();
             if (Input.GetKeyDown(KeyCode.F8)) HandleHotkey();
