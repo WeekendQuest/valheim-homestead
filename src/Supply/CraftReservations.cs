@@ -93,7 +93,8 @@ namespace Homestead
                 var charged = Mathf.Min(units, entry.Units);
                 entry.Units -= charged;
                 units -= charged;
-                SessionLog.Write($"action={action.TraceId} reserved-payment item={name} units={charged}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"action={action.TraceId} reserved-payment item={name} units={charged}");
             }
         }
 

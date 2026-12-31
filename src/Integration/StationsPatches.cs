@@ -27,7 +27,7 @@ namespace Homestead
 
         private static void EndIntake(SupplyAction action, bool accepted, Exception exception)
         {
-            if (action != null)
+            if (SessionLog.Enabled && action != null)
                 SessionLog.Write($"action={action.TraceId} station-result vanilla={accepted} staged={action.Ledger.Count}");
             SupplyTransfer.End(action, exception == null);
             StationSelection.Settle(action);
@@ -173,7 +173,8 @@ namespace Homestead
             scope.Searched = true;
             if (__result != null)
             {
-                SessionLog.Write($"station={__instance.gameObject.name} source=backpack item={__result.m_shared.m_name}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"station={__instance.gameObject.name} source=backpack item={__result.m_shared.m_name}");
                 return;
             }
             StationSupply.PullOne(Player.m_localPlayer, __instance, __instance.m_conversion.Select(c => c.m_from), ref scope.Action);
@@ -195,12 +196,15 @@ namespace Homestead
         private static bool ExplicitInput(Component station, ItemDrop.ItemData item)
         {
             if (item == null) return false;
-            SessionLog.Write($"station={station.gameObject.name} source=explicit item={item.m_shared?.m_name}");
+            if (SessionLog.Enabled)
+                SessionLog.Write($"station={station.gameObject.name} source=explicit item={item.m_shared?.m_name}");
             return true;
         }
 
-        private static void Skip(Component station, string reason) =>
-            SessionLog.Write($"station={station.gameObject.name} skipped={reason}");
+        private static void Skip(Component station, string reason)
+        {
+            if (SessionLog.Enabled) SessionLog.Write($"station={station.gameObject.name} skipped={reason}");
+        }
 
         private static bool ValidStation(Component station, ZNetView view)
         {
@@ -212,7 +216,8 @@ namespace Homestead
         private static bool Full(Component station, string input, float used, float limit)
         {
             bool full = used > limit - 1;
-            if (full || SessionLog.Detailed) SessionLog.Write($"station={station.gameObject.name} input={input} capacity={used:F2}/{limit} full={full}");
+            if (SessionLog.Detailed || (full && SessionLog.Enabled))
+                SessionLog.Write($"station={station.gameObject.name} input={input} capacity={used:F2}/{limit} full={full}");
             return full;
         }
     }

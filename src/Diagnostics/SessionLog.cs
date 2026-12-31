@@ -7,9 +7,10 @@ namespace Homestead
     internal static class SessionLog
     {
         private static StreamWriter writer;
+        private static long lastFlush;
         private static int sequence;
         private static int craftRequests, placements, failedPlacements, checks, hits;
-        private static TimingSamples scans = new(), discoveries = new();
+        private static TimingSamples scans, discoveries;
 
         internal static double Elapsed(long start) =>
             (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000d / System.Diagnostics.Stopwatch.Frequency;
@@ -19,21 +20,23 @@ namespace Homestead
             if (!Enabled) return;
             var ms = Elapsed(start);
             discoveries.Add(ms);
-            if (Verbose) Write($"discovery trigger={trigger} cause={cause} colliders={colliders} candidates={candidates} elapsedMs={ms:F3}");
+            if (verbose) Write($"discovery trigger={trigger} cause={cause} colliders={colliders} candidates={candidates} elapsedMs={ms:F3}");
         }
 
         internal static bool Enabled => writer != null;
-        internal static bool Verbose { get; set; } = true;
-        internal static bool Detailed => Enabled && Verbose;
+        private static bool verbose;
+        internal static bool Detailed => Enabled && verbose;
 
         internal static void CraftRequest(string recipe, int available)
         {
+            if (!Enabled) return;
             craftRequests++;
             Write($"craft-request recipe={recipe} available={available}");
         }
 
         internal static void Placement(int id, bool placed)
         {
+            if (!Enabled) return;
             if (placed) placements++;
             else failedPlacements++;
             Write($"action={id} placed={placed}");
@@ -42,9 +45,7 @@ namespace Homestead
         internal static void Scan(long start, string trigger, int candidates, int eligible,
             int validations, int reused, int worstChest, double worstMs)
         {
-            // Flush all chest transitions together instead of once per chest.
-            try { writer?.Flush(); }
-            catch (Exception) { Close(); return; }
+            if (!Enabled) return;
             var ms = Elapsed(start);
             scans.Add(ms);
             checks += validations;
@@ -54,9 +55,11 @@ namespace Homestead
                       $"checks={validations} reused={reused} slowestChest={worstChest} validationMs={worstMs:F3}");
         }
 
-        internal static void Open(string directory, Action<string> warn)
+        internal static void Open(string directory, Action<string> warn, bool detailed = false)
         {
             Close();
+            verbose = detailed;
+            lastFlush = System.Diagnostics.Stopwatch.GetTimestamp();
             sequence = craftRequests = placements = failedPlacements = checks = hits = 0;
             scans = new TimingSamples();
             discoveries = new TimingSamples();
@@ -75,19 +78,24 @@ namespace Homestead
 
         internal static int Begin(string description)
         {
+            if (!Enabled) return 0;
             int id = ++sequence;
             Write($"action={id} begin {description}");
             return id;
         }
 
-        internal static void Write(string message, bool buffered = false)
+        internal static void Write(string message, bool flush = false)
         {
             if (writer == null) return;
             try
             {
                 // Keep game-provided names and messages within one log record.
                 writer.WriteLine($"{DateTime.UtcNow:O} {message.Replace('\r', ' ').Replace('\n', ' ')}");
-                if (!buffered) writer.Flush();
+                // Batch bursts of records. Close drains the final buffer on normal shutdown.
+                var now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (!flush && now - lastFlush < System.Diagnostics.Stopwatch.Frequency) return;
+                writer.Flush();
+                lastFlush = now;
             }
             catch (Exception) { Close(); }
         }
@@ -109,6 +117,7 @@ namespace Homestead
                         $"maxDiscoveryMs={discoveries.Max:F3} previewChecks={checks} reused={hits}");
             }
             catch (Exception) { }
+            finally { scans = discoveries = null; }
         }
     }
 }

@@ -6,24 +6,32 @@ namespace Homestead
 {
     public sealed partial class Plugin
     {
-        private static bool allowAchievements;
+        private static AchievementCompatibility compatibility;
         private static bool? lastEligibility;
         private static float nextCheck;
 
-        internal static bool OnlyHomestead => ready && allowAchievements &&
-            Chainloader.PluginInfos.Count == 1 && Chainloader.PluginInfos.ContainsKey(Id);
+        internal static bool CanIgnoreModdedFlag => ready && compatibility != AchievementCompatibility.Vanilla &&
+            AchievementPolicy.CanIgnoreModdedFlag(compatibility, Chainloader.PluginInfos.Count,
+                Chainloader.PluginInfos.ContainsKey(Id));
+
+        private static void ResetEligibilityReport()
+        {
+            lastEligibility = null;
+            nextCheck = 0;
+        }
 
         private static void ReportEligibility()
         {
-            if (!player || !session || !Game.instance || Time.unscaledTime < nextCheck) return;
+            var now = Time.unscaledTime;
+            if (now < nextCheck) return;
+            nextCheck = now + 2;
+            if (!Game.instance) return;
             if (Game.instance.GetPlayerProfile() == null || player.GetInventory() == null) return;
-            nextCheck = Time.unscaledTime + 2;
             bool eligible = Achievements.CanGetAchievements(false);
             if (eligible == lastEligibility) return;
             lastEligibility = eligible;
-            var message = $"achievements eligible={eligible} modded={Game.isModded} homesteadOnly={OnlyHomestead}";
+            var message = $"achievements eligible={eligible} modded={Game.isModded} compatibility={compatibility} canIgnoreModdedFlag={CanIgnoreModdedFlag}";
             SessionLog.Write(message);
-            Log.LogInfo(message);
         }
     }
 
@@ -52,7 +60,7 @@ namespace Homestead
         [HarmonyPatch(typeof(Achievements), nameof(Achievements.CanGetAchievements), typeof(bool))]
         private static void CheckEligibility(bool __0, bool __runOriginal, ref bool __result)
         {
-            if (__result || !__runOriginal || __0 || !Game.isModded || !Plugin.OnlyHomestead) return;
+            if (__result || !__runOriginal || __0 || !Game.isModded || !Plugin.CanIgnoreModdedFlag) return;
             var local = Player.m_localPlayer;
             if (!local || !Game.instance || !ZNet.instance) return;
             var profile = Game.instance.GetPlayerProfile();

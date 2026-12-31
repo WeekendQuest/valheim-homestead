@@ -39,7 +39,12 @@ namespace Homestead
                 Settle(action, completedNormally);
                 action.ReportOutput();
             }
-            finally { SessionLog.Write($"action={action.TraceId} end exception={!completedNormally} full={action.InventoryFull}"); }
+            finally
+            {
+                // Keep completed transactions visible to live log readers with a single flush.
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"action={action.TraceId} end exception={!completedNormally} full={action.InventoryFull}", flush: true);
+            }
         }
 
         private static void Settle(SupplyAction action, bool completedNormally)
@@ -69,7 +74,8 @@ namespace Homestead
                     {
                         entry.Units -= returned;
                         remaining -= returned;
-                        SessionLog.Write($"action={action.TraceId} inventory-refund item={name} chest={entry.Container.GetHashCode()} returned={returned} outstanding={remaining}");
+                        if (SessionLog.Enabled)
+                            SessionLog.Write($"action={action.TraceId} inventory-refund item={name} chest={entry.Container.GetHashCode()} returned={returned} outstanding={remaining}");
                     }
                 }
             }
@@ -228,7 +234,8 @@ namespace Homestead
             if (action == null || before < 0 || !ReferenceEquals(inventory, action.Inventory)) return 0;
             var removed = before - CountAll(inventory, name);
             if (removed <= 0) return 0;
-            SessionLog.Write($"action={action.TraceId} backpack-payment item={name} units={removed}");
+            if (SessionLog.Enabled)
+                SessionLog.Write($"action={action.TraceId} backpack-payment item={name} units={removed}");
             action.Debited[name] = action.DebitedUnits(name) + removed;
             return removed;
         }

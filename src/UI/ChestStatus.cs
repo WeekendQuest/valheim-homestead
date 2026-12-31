@@ -37,7 +37,7 @@ namespace Homestead
             if (SessionLog.Detailed && (!Entries.TryGetValue(chest, out var previous) || previous.State != state))
             {
                 SessionLog.Write(FormattableString.Invariant(
-                    $"chest={chest.GetHashCode()} from={previous.State ?? "discovered"} to={state} distance={distance:F3}m range={Plugin.Range}m"), buffered: true);
+                    $"chest={chest.GetHashCode()} from={previous.State ?? "discovered"} to={state} distance={distance:F3}m range={Plugin.Range}m"));
             }
             Entries[chest] = (distance, state);
         }

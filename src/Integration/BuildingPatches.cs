@@ -27,7 +27,7 @@ namespace Homestead
         {
             __state = false;
             if (!Plugin.Active || !IsLocalPlayer(__instance)) return;
-            if (!Plugin.HammerEquipped(__instance)) return;
+            if (!__instance.InPlaceMode() || !Plugin.HammerEquipped(__instance)) return;
             _placementDepth++;
             __state = true;
         }
@@ -39,7 +39,7 @@ namespace Homestead
             // As with crafting, an exception between the placement and vanilla's payment is
             // vanilla's own window; the items taken stay in the inventory.
             if (!__state) return;
-            if (__exception != null) SessionLog.Write($"placement-error {__exception.GetType().Name}");
+            if (SessionLog.Enabled && __exception != null) SessionLog.Write($"placement-error {__exception.GetType().Name}");
             if (_placementDepth > 0) _placementDepth--;
             if (_placementDepth > 0) return;
             var action = _placementAction;
@@ -98,7 +98,7 @@ namespace Homestead
             var pose = ghost ? new Pose(ghost.transform.position, ghost.transform.rotation) : (Pose?)null;
             try
             {
-                var action = SupplyTransfer.Begin(__instance, $"build piece={piece.name}");
+                var action = SupplyTransfer.Begin(__instance, SessionLog.Enabled ? $"build piece={piece.name}" : null);
                 if (action == null)
                 {
                     __result = false;

@@ -14,18 +14,59 @@ static Container Chest(float distance, int wood)
     return chest;
 }
 
-static void Run(string name, Action<Player, Inventory> test)
+static void Run(string name, Action<Player, Inventory> test, bool enableSupply = true)
 {
     Console.WriteLine(name);
-    SupplyTransfer.Abandon();
-    StationSelection.Reset();
-    SupplyScope.Reset();
-    SupplyContainers.Clear();
-    ChestStatus.Clear();
     Plugin.Candidates.Clear();
     var player = Player.m_localPlayer = new Player();
+    new Plugin().Frame(f8: enableSupply);
     test(player, player.GetInventory());
     if (SupplyTransfer.Current != null) throw new Exception("Unclosed action");
+}
+
+// Drive the actual Update and F8 path. Advance beyond the stock cache between
+// frames so an accidental refresh cannot be hidden by a previous preview.
+{
+    var plugin = new Plugin();
+    var player = Player.m_localPlayer = new Player();
+    Plugin.Candidates.Clear();
+    var searches = ChestDiscovery.Searches;
+    InventoryGui.Open = true;
+    plugin.Frame();
+    plugin.Frame();
+    Check(!Plugin.Active && player.TravelChecks == 0 && plugin.Overlay == null && ChestDiscovery.Searches == searches,
+        "Supply off skips travel polling and preview work even with inventory open");
+    InventoryGui.Open = false;
+    plugin.Frame(f8: true);
+    plugin.Frame();
+    Check(Plugin.Active && plugin.Overlay == null && ChestDiscovery.Searches == searches,
+        "Active idle frames do not discover chests or create the overlay");
+    InventoryGui.Open = true;
+    plugin.Frame();
+    var overlay = plugin.Overlay;
+    Check(overlay && overlay.enabled && ChestDiscovery.Searches == searches + 1,
+        "Opening inventory starts the preview");
+    InventoryGui.Open = false;
+    Time.time++;
+    plugin.Frame();
+    Check(!overlay.enabled && ChestDiscovery.Searches == searches + 1,
+        "Closing inventory hides the overlay and stops stock refreshes");
+    player.Building = true;
+    plugin.Frame();
+    Check(plugin.Overlay == overlay && overlay.enabled && ChestDiscovery.Searches == searches + 2,
+        "The hammer reuses the overlay and refreshes expired stock");
+    player.Travelling = true;
+    plugin.Frame();
+    Check(!overlay.enabled && !Plugin.Active, "Teleporting pauses the preview");
+    player.Travelling = false;
+    plugin.Frame(f8: true);
+    Check(!Plugin.Active && !overlay.enabled && ChestDiscovery.Searches == searches + 2,
+        "F8 on the first frame after travel disables supply before refreshing");
+    plugin.Frame(f8: true);
+    Check(Plugin.Active && overlay.enabled, "Re-enabling supply resumes the preview");
+    ZNet.instance = new ZNet();
+    plugin.Frame();
+    Check(!Plugin.Active && !overlay.enabled, "Changing worlds resets supply and hides the overlay");
 }
 
 Run("Building", (p, pack) =>
@@ -172,6 +213,21 @@ Run("Nested counting", (p, pack) =>
     Check(!SupplyScope.Counting, "Counting ends outside requirements");
 });
 
+// Warm the methods before measuring the steady-state cost of disabled diagnostics.
+static void ExerciseClosedLog()
+{
+    var id = SessionLog.Begin("build");
+    SessionLog.CraftRequest("test", 1);
+    SessionLog.Placement(id, true);
+    SessionLog.Scan(0, "hammer", 1, 1, 1, 0, 0, 0);
+    SessionLog.Discovery(0, 1, 1, "hammer", "cold");
+}
+ExerciseClosedLog();
+var allocated = GC.GetAllocatedBytesForCurrentThread();
+for (int i = 0; i < 1000; i++) ExerciseClosedLog();
+Check(GC.GetAllocatedBytesForCurrentThread() == allocated && SessionLog.Begin("build") == 0,
+    "Disabled diagnostic calls allocate no managed memory or trace IDs");
+
 var logs = Path.Combine(AppContext.BaseDirectory, "session-test", Guid.NewGuid().ToString("N"));
 SessionLog.Open(logs, error => throw new Exception(error));
 Run("Session diagnostics", (player, pack) =>
@@ -188,9 +244,11 @@ Run("Session diagnostics", (player, pack) =>
     using var file = File.Open(Directory.GetFiles(logs).Single(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
     using var reader = new StreamReader(file);
     var lines = reader.ReadToEnd().TrimEnd().Split(Environment.NewLine).Where(line => line.Contains("action=")).ToArray();
+    Check(lines.Length == 6 && lines[5].Contains("end exception=False"),
+        "Completed transactions flush buffered records before shutdown");
     Check(lines[1].Contains("before=5 after=2 distance=2.000m") && lines[4].Contains("output=Axe quality=1 before=0 after=1 delta=1"),
         "Chest and crafted output changes are measured separately");
-    Check(lines.Length == 6 && lines.All(line => line.Contains($"action={action.TraceId} ")) &&
+    Check(lines.All(line => line.Contains($"action={action.TraceId} ")) &&
         lines[1].Contains("reserved item=Wood units=3") &&
         lines[2].Contains("reserved-payment item=Wood units=2") &&
         lines[3].Contains("craft-refund item=Wood") && lines[3].EndsWith("units=1"),
@@ -207,7 +265,7 @@ SessionLog.Close();
 Check(Directory.GetFiles(logs).Length == 2, "Next launch preserves previous session");
 
 var rangeLogs = Path.Combine(logs, "range");
-SessionLog.Open(rangeLogs, error => throw new Exception(error));
+SessionLog.Open(rangeLogs, error => throw new Exception(error), detailed: true);
 Run("Chest status and range", (player, pack) =>
 {
     var chest = Chest(10, 5);
@@ -306,12 +364,25 @@ Check(samples.Summary() == (10.5d, 19d) && samples.Average == 10.5 && samples.Ma
 samples.Add(21);
 Check(samples.Summary() == (11d, 20d), "Odd-sized sample percentiles");
 
+foreach (var mode in Enum.GetValues<AchievementCompatibility>())
+{
+    Check(!AchievementPolicy.CanIgnoreModdedFlag(mode, 0, false) &&
+          !AchievementPolicy.CanIgnoreModdedFlag(mode, 1, false),
+          $"{mode} requires a loaded Homestead plugin");
+    Check(AchievementPolicy.CanIgnoreModdedFlag(mode, 1, true) == (mode != AchievementCompatibility.Vanilla),
+          $"{mode} with Homestead alone");
+    Check(AchievementPolicy.CanIgnoreModdedFlag(mode, 2, true) == (mode == AchievementCompatibility.AllowOtherMods),
+          $"{mode} with another plugin loaded");
+}
+Check(!AchievementPolicy.CanIgnoreModdedFlag((AchievementCompatibility)99, 1, true),
+    "Unknown achievement mode grants no exception");
+
 for (int flags = 0; flags < 16; flags++)
     Check(AchievementPolicy.EligibleForStats((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0)
         == (flags == 0), $"Achievement restrictions mask {flags}");
 
 var perfLogs = Path.Combine(logs, "timings");
-SessionLog.Open(perfLogs, error => throw new Exception(error));
+SessionLog.Open(perfLogs, error => throw new Exception(error), detailed: true);
 var slow = System.Diagnostics.Stopwatch.GetTimestamp() - System.Diagnostics.Stopwatch.Frequency;
 SessionLog.Discovery(slow, 200, 15, "hammer", "cold");
 SessionLog.Scan(slow, "station-lookup", 15, 10, 12, 9, 31, 8);
@@ -374,7 +445,6 @@ Run("Transfer guard", (p, pack) =>
 });
 
 var compactLogs = Path.Combine(logs, "compact");
-SessionLog.Verbose = false;
 SessionLog.Open(compactLogs, error => throw new Exception(error));
 SessionLog.Discovery(slow, 200, 15, "hammer", "cold");
 SessionLog.Scan(slow, "hammer", 15, 10, 12, 9, 31, 8);
@@ -382,7 +452,6 @@ SessionLog.Close();
 var compact = File.ReadAllText(Directory.GetFiles(compactLogs).Single());
 Check(!compact.Contains("discovery trigger=") && compact.Contains("slow-scan trigger=hammer") &&
     compact.Contains("discoveries=1"), "Compact logs preserve slow scans and totals");
-SessionLog.Verbose = true;
 
 Run("Craft interruption after planning", (p, pack) =>
 {
@@ -417,11 +486,16 @@ Run("Single station input", (p, pack) =>
 var privacyLogs = Path.Combine(logs, "privacy");
 SessionLog.Open(privacyLogs, error => throw new Exception(error));
 SessionLog.Write("input=Wood\r\nforged-record");
+var observedPlayer = new Player();
+var observedAction = new SupplyAction(observedPlayer);
+observedAction.ObserveOutput("Wood", 1);
 SessionLog.Close();
+observedPlayer.GetInventory().FailRead = true;
+observedAction.ReportOutput();
+Check(!SessionLog.Enabled, "Closing diagnostics mid-craft skips the final inventory read");
 var records = File.ReadAllLines(Directory.GetFiles(privacyLogs).Single());
 Check(records.Length == 2 && records[0].Contains("forged-record") && records[1].Contains("summary"),
     "Embedded line breaks cannot create additional log entries");
-Check(!SessionLog.Enabled, "Closed diagnostics stop recording");
 
 static ItemDrop Ingredient(string name, int amount)
 {
@@ -519,3 +593,15 @@ Run("Station selection guards", (player, pack) =>
     StationSelection.Reset();
     Check(StationSelection.For(station) == null, "Session reset removes selection");
 });
+
+Run("Disabled supply", (player, pack) =>
+{
+    var chest = Chest(1, 5).GetInventory();
+    chest.FailRead = true;
+    SupplyAction action = null;
+    StationSupply.PullOne(player, new Fermenter(), new[] { Ingredient("Wood", 1) }, ref action);
+    Check(action == null && pack.Wood == 0, "Inactive station use skips chest inventory and transfers");
+    var frame = SupplyScope.Raise(new Piece());
+    Check(!SupplyScope.Counting, "Inactive requirements skip chest counts");
+    SupplyScope.Lower(frame);
+}, enableSupply: false);

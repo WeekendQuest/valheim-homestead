@@ -14,7 +14,8 @@ namespace Homestead
             var view = station.GetComponent<ZNetView>();
             if (!view || !view.IsValid() || !view.IsOwner())
             {
-                SessionLog.Write($"station={station.gameObject.name} skipped=not-local-owner");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"station={station.gameObject.name} skipped=not-local-owner");
                 return;
             }
             var names = Names(inputs);
@@ -22,7 +23,7 @@ namespace Homestead
             var selected = selectable ? StationSelection.For(station) : null;
             int remaining = 0;
             // A stale preview could hide a second valid ingredient.
-            bool refresh = names.Length > 1 && !kiln;
+            bool refresh = selectable;
             var counts = SessionLog.Detailed ? new List<string>() : null;
             var item = StationInputs.Choose(names,
                 name =>
@@ -40,7 +41,7 @@ namespace Homestead
                     counts?.Add($"{name}:{stock}");
                     return stock > 0;
                 }, kiln, out var reason, selected);
-            var description = $"station={station.gameObject.name} source={reason}";
+            var description = SessionLog.Enabled ? $"station={station.gameObject.name} source={reason}" : null;
             if (counts != null)
                 description += $" requested={string.Join(",", names)} checked={string.Join(",", counts)} kiln={kiln}";
             if (item == null)
@@ -51,7 +52,7 @@ namespace Homestead
                 if (reason == "depleted") StationSelection.Empty(player);
                 return;
             }
-            action = SupplyTransfer.Begin(player, $"{description} item={item}", "station-payment");
+            action = SupplyTransfer.Begin(player, description == null ? null : $"{description} item={item}", "station-payment");
             if (action != null && SupplyTransfer.Pull(action, item, -1, 1) == 1 && selectable)
                 StationSelection.Remember(station, item, remaining, action);
         }

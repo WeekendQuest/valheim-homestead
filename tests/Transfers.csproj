@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../src/SupplySession.cs" />
     <Compile Include="../src/Supply/*.cs" />
     <Compile Include="../src/Diagnostics/*.cs" />
     <Compile Include="../src/Chests/DiscoveryPolicy.cs;../src/Chests/StockSnapshot.cs;../src/Chests/SupplyContainers.cs" />

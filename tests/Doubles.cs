@@ -1,11 +1,20 @@
 // In-memory inventory doubles. No game assemblies or plugin loader needed.
 namespace UnityEngine
 {
+    enum KeyCode { F8, LeftControl, RightControl, LeftShift, RightShift }
+    static class Input
+    {
+        public static bool F8;
+        public static bool GetKeyDown(KeyCode key) => key == KeyCode.F8 && F8;
+        public static bool GetKey(KeyCode key) => false;
+    }
+    class GameObject { public T AddComponent<T>() where T : new() => new(); }
     class Entity
     {
         public static implicit operator bool(Entity obj) => obj != null;
         public Entity transform => this;
         public Entity Parent { get; set; }
+        public T GetComponentInParent<T>() where T : class => Parent as T;
         public bool IsChildOf(Entity other) => this == other || (Parent != null && Parent.IsChildOf(other));
         public Vector3 position;
     }
@@ -15,7 +24,6 @@ namespace UnityEngine
         public Component gameObject => this;
         public Homestead.ZNetView View = new();
         public T GetComponent<T>() where T : class => View as T;
-        public T GetComponentInParent<T>() where T : class => Parent as T;
     }
     record struct Vector3(float x, float y = 0, float z = 0)
     {
@@ -25,7 +33,7 @@ namespace UnityEngine
         public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x + b.x, a.y + b.y, a.z + b.z);
     }
     static class Quaternion { public const int identity = 0; }
-    static class Time { public static float time = 1; }
+    static class Time { public static float time = 1; public static float realtimeSinceStartup => time; }
     static class Mathf
     {
         public static int Clamp(int n, int min, int max) => Math.Clamp(n, min, max);
@@ -36,6 +44,10 @@ namespace UnityEngine
 namespace Homestead
 {
     using UnityEngine;
+    class ZNet : Entity { public static ZNet instance = new(); }
+    class ChestOverlay : Entity { public bool enabled; }
+    static class StockText { public static void RestoreAll() { } }
+    static class Patches { public static void ResetSession() { } }
     static class Game { public static int m_worldLevel = 1; }
     class MessageHud { public enum MessageType { Center, TopLeft } }
     class Localization
@@ -49,7 +61,11 @@ namespace Homestead
         public bool IsOwner() => Owner;
         public bool IsValid() => true;
     }
-    class InventoryGui { public static bool IsVisible() => false; }
+    class InventoryGui
+    {
+        public static bool Open;
+        public static bool IsVisible() => Open;
+    }
     class Switch : Component { }
     record Conversion(ItemDrop m_from);
     class Station : Component { public List<Conversion> m_conversion = new(); }
@@ -62,6 +78,10 @@ namespace Homestead
     {
         public CraftingStation GetCurrentCraftingStation() => null;
         public static Player m_localPlayer;
+        public bool Travelling, Building;
+        public int TravelChecks;
+        public bool IsTeleporting() { TravelChecks++; return Travelling; }
+        public bool InPlaceMode() => Building;
         public Entity Hover;
         public Entity GetHoverObject() => Hover;
         readonly Inventory inventory = new();
@@ -136,14 +156,36 @@ namespace Homestead
     }
     static class ChestDiscovery
     {
-        internal static HashSet<Container> Nearby(Player player, string trigger) => Plugin.Candidates;
+        internal static int Searches;
+        internal static HashSet<Container> Nearby(Player player, string trigger)
+        {
+            Searches++;
+            return Plugin.Candidates;
+        }
+        internal static string Toggle(Container chest) => throw new NotSupportedException();
+        internal static void Reset(bool clearExclusions = false)
+        {
+            StationSelection.Reset();
+            SupplyContainers.Clear();
+            ChestStatus.Clear();
+        }
     }
 
-    static class Plugin
+    public sealed partial class Plugin
     {
-        public static bool Active = true;
+        static bool ready = true;
+        readonly GameObject gameObject = new();
+        internal ChestOverlay Overlay => overlay;
+        internal void Frame(bool f8 = false)
+        {
+            Input.F8 = f8;
+            Update();
+        }
+        static bool HammerEquipped(Player owner) => owner.Building;
+        static void ResetEligibilityReport() { }
+        static void ReportEligibility() { }
         public static int Range = 10;
-        public static HashSet<Container> Candidates = new();
+        internal static HashSet<Container> Candidates = new();
         public static class Log { public static void LogError(string s) => throw new Exception(s); }
     }
     static class ContainerAccess

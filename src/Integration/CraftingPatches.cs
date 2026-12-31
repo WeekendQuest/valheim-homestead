@@ -9,14 +9,17 @@ namespace Homestead
         [HarmonyPatch(typeof(InventoryGui), "OnCraftPressed")]
         private static void CraftPressed(InventoryGui __instance)
         {
-            if (!SessionLog.Enabled) return;
+            if (!SessionLog.Enabled || !Plugin.Active) return;
             var recipe = SelectedRecipe(__instance);
             SessionLog.CraftRequest(recipe ? recipe.name : "none", ChestStatus.Available);
         }
 
         [HarmonyPrefix]
         [HarmonyPatch(typeof(InventoryGui), "OnCraftCancelPressed")]
-        private static void CraftCancelled() => SessionLog.Write("craft-cancel pressed");
+        private static void CraftCancelled()
+        {
+            if (SessionLog.Enabled && Plugin.Active) SessionLog.Write("craft-cancel pressed");
+        }
 
         internal readonly struct CraftFrame
         {
@@ -44,12 +47,7 @@ namespace Homestead
             out CraftFrame __state)
         {
             __state = default;
-            if (!IsLocalPlayer(player)) return;
-            if (!Plugin.Active)
-            {
-                SessionLog.Write("craft vanilla reason=supply inactive");
-                return;
-            }
+            if (!Plugin.Active || !IsLocalPlayer(player)) return;
             SupplyScope.Suppress();
             __state = new CraftFrame(true, null);
 
@@ -75,27 +73,30 @@ namespace Homestead
             }
             var multiplier = ___m_multiCrafting ? ___m_multiCraftAmount : 1;
             var plan = CraftPlanner.PlanCraft(player, recipe, quality, multiplier);
-            var description = $"craft recipe={recipe.name} quality={quality} quantity={multiplier}";
+            var description = SessionLog.Enabled ? $"craft recipe={recipe.name} quality={quality} quantity={multiplier}" : null;
             if (plan == null || plan.Count == 0)
             {
-                SessionLog.Write($"{description} supply={(plan == null ? "insufficient" : "backpack")}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"{description} supply={(plan == null ? "insufficient" : "backpack")}");
                 return;
             }
 
             var action = SupplyTransfer.Begin(player, description, "craft-payment");
             if (action == null)
             {
-                SessionLog.Write($"{description} supply=busy");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"{description} supply=busy");
                 return;
             }
             __state = new CraftFrame(true, action);
-            action.ObserveOutput(recipe.m_item.m_itemData.m_shared.m_name, quality);
+            if (SessionLog.Enabled) action.ObserveOutput(recipe.m_item.m_itemData.m_shared.m_name, quality);
 
             var complete = true;
             foreach (var take in plan)
             {
                 if (CraftReservations.Hold(action, take.Name, take.Quality, take.Amount) >= take.Amount) continue;
-                SessionLog.Write($"action={action.TraceId} shortage item={take.Name} requested={take.Amount}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"action={action.TraceId} shortage item={take.Name} requested={take.Amount}");
                 complete = false;
                 break;
             }
@@ -115,7 +116,7 @@ namespace Homestead
         private static void InventoryGui_DoCrafting_Finalizer(InventoryGui __instance, Exception __exception,
             CraftFrame __state)
         {
-            if (__state.Suppressed && __exception != null) SessionLog.Write($"craft-error {__exception.GetType().Name}");
+            if (SessionLog.Enabled && __state.Suppressed && __exception != null) SessionLog.Write($"craft-error {__exception.GetType().Name}");
             if (__state.Suppressed) SupplyScope.Unsuppress();
             var moved = __state.Action != null && (__state.Action.Ledger.Count > 0 || __state.Action.Held.Count > 0);
             SupplyTransfer.End(__state.Action, __exception == null);

@@ -1,32 +1,32 @@
 # Homestead changelog
 
+## 0.4.1
+
+- Homestead does less work while you explore or fight. The chest overlay runs only for inventory and hammer previews. F8 now stops supply updates immediately.
+- Choose how achievements work under `[Achievements]`. The default is `Compatibility = HomesteadOnly`. Choose `Vanilla` to leave eligibility to Valheim or `AllowOtherMods` to opt in with other plugins. Existing opt-outs carry over to `Vanilla`.
+- Disabled diagnostics skip timing and message formatting. Fresh installs start with session logs and verbose details off. Upgrades keep your settings.
+
 ## 0.4.0
 
-- Press Shift + Use to cycle compatible chest ingredients on supported station inputs. Press Use to submit the selection.
-- Show the selected ingredient and stock on hover. Stop when it runs out, including during held interactions.
-- Keep fuel switches, backpack priority, explicit item use and kiln wood protection unchanged.
+- Added **Shift + Use** to cycle station ingredients from chests. Hover to see the selection and stock, then press **Use** to add one.
+- Supply stops when the selected ingredient runs out, even if you hold **Use**.
 
 ## 0.3.1
 
-- Removed local build paths and source revision metadata from the release DLL.
-- Made session logs opt-in on fresh installs and reduced identifying details in diagnostics. Existing settings are preserved.
-- Added regression checks for interrupted crafting, station inputs and diagnostic records.
+- Removed local build paths and revision details from the DLL. Made session logs optional on fresh installs.
 
 ## 0.3.0
 
-- Separated chest access, inventory moves, crafting reservations, station inputs and game integration. Controls, radius, payment order and achievement settings remain unchanged.
-- Fixed a transfer guard that could stay active after a failed inventory read.
-- Added compact diagnostics through the optional Verbose setting. Detailed logging remains the default.
-- Added regression coverage for mixed payments, interrupted actions and diagnostic modes.
-- Packaged the WeekendQuest Contributors MIT licence with the full Automatics notice.
+- Reorganised chest access, inventory transfers and crafting reservations. Fixed a failed inventory read that could block later transfers.
+- Added compact diagnostics and included the Automatics licence notice.
 
 ## 0.2.1
 
-- Reused decoded counts for identical chest data, added timing and station diagnostics, and introduced achievement compatibility for Homestead-only sessions.
+- Reused unchanged chest counts and added achievement compatibility for Homestead-only sessions.
 
 ## 0.2.0
 
-- Added on-demand chest discovery, exclusions and manual station supply.
+- Added on-demand chest discovery, chest exclusions and manual station supply.
 
 ## 0.1.2
 
@@ -34,8 +34,8 @@
 
 ## 0.1.1
 
-- Added detailed crafting, transfer and placement logs.
+- Added diagnostic logs for crafting, transfers and building.
 
 ## 0.1.0
 
-- Introduced opt-in chest supply for crafting and hammer building.
+- Introduced nearby chest supply for crafting and hammer building.

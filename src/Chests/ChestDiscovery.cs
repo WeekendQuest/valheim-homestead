@@ -32,7 +32,8 @@ namespace Homestead
             bool restored = Exclusions.Remove(id);
             if (!restored) Exclusions.Add(id);
             Reset();
-            SessionLog.Write($"chest={chest.GetHashCode()} excluded={!restored} exclusions={Exclusions.Count}");
+            if (SessionLog.Enabled)
+                SessionLog.Write($"chest={chest.GetHashCode()} excluded={!restored} exclusions={Exclusions.Count}");
             return restored ? "Chest exclusion removed" : "Chest excluded";
         }
 
@@ -54,7 +55,7 @@ namespace Homestead
             var moved = (position - origin).sqrMagnitude;
             if (DiscoveryPolicy.SearchDue(age, moved))
             {
-                var start = System.Diagnostics.Stopwatch.GetTimestamp();
+                var start = SessionLog.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 Candidates.Clear();
                 var hits = Physics.OverlapSphere(position, Plugin.Range + DiscoveryPolicy.Padding, PieceMask, QueryTriggerInteraction.Collide);
                 foreach (var hit in hits)
@@ -64,8 +65,11 @@ namespace Homestead
                 }
                 origin = position;
                 scannedAt = Time.time;
-                var cause = float.IsInfinity(age) ? "cold" : age >= 3f ? "expiry" : "movement";
-                SessionLog.Discovery(start, hits.Length, Candidates.Count, trigger, cause);
+                if (SessionLog.Enabled)
+                {
+                    var cause = float.IsInfinity(age) ? "cold" : age >= 3f ? "expiry" : "movement";
+                    SessionLog.Discovery(start, hits.Length, Candidates.Count, trigger, cause);
+                }
             }
             Candidates.RemoveWhere(c => !c);
             return Candidates;

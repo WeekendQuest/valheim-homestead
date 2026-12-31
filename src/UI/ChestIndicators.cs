@@ -17,16 +17,15 @@ namespace Homestead
         }
     }
 
-    public sealed partial class Plugin
+    internal sealed class ChestOverlay : MonoBehaviour
     {
         private GUIStyle chestLabel;
 
         // A non-interactive label above the inventory and build menu. Keep input with Valheim.
         private void OnGUI()
         {
-            if (Event.current.type != EventType.Repaint || !Active || ChestStatus.Summary == null ||
+            if (Event.current.type != EventType.Repaint || ChestStatus.Summary == null || !Plugin.Active ||
                 !Hud.instance || Hud.IsUserHidden()) return;
-            if (!InventoryGui.IsVisible() && !(player.InPlaceMode() && HammerEquipped(player))) return;
 
             if (chestLabel == null)
                 chestLabel = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter };

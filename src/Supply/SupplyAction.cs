@@ -28,7 +28,7 @@ namespace Homestead
 
         internal void ReportOutput()
         {
-            if (output == null) return;
+            if (output == null || !SessionLog.Enabled) return;
             var after = SupplyTransfer.CountRaw(Inventory, output, outputQuality);
             SessionLog.Write($"action={TraceId} output={output} quality={outputQuality} before={before} after={after} delta={after - before}");
         }

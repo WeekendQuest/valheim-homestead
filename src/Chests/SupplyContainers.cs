@@ -35,7 +35,7 @@ namespace Homestead
             if (!player) return new List<Container>();
 
             var origin = player.transform.position;
-            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            var started = SessionLog.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
             var eligible = new List<Container>();
             var nearby = ChestDiscovery.Nearby(player, trigger);
             int checks = 0, hits = 0;
@@ -49,11 +49,11 @@ namespace Homestead
                 if (reason == null)
                 {
                     var before = SessionLog.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                    checks++;
                     if (ContainerAccess.HoldsUnloadableItems(chest, out bool reused)) reason = "unreadable inventory";
-                    if (reused) hits++;
                     if (before != 0)
                     {
+                        checks++;
+                        if (reused) hits++;
                         var ms = SessionLog.Elapsed(before);
                         if (ms > worstMs) { worstMs = ms; worstChest = chest.GetHashCode(); }
                     }

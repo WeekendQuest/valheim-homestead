@@ -45,14 +45,16 @@ namespace Homestead
             {
                 var returned = Insert(target, entry.Template, entry.Units);
                 entry.Units -= returned;
-                SessionLog.Write($"action={action.TraceId} craft-refund item={entry.Name} chest={entry.Container.GetHashCode()} units={returned}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"action={action.TraceId} craft-refund item={entry.Name} chest={entry.Container.GetHashCode()} units={returned}");
                 if (returned > 0) SupplyContainers.Invalidate();
             }
             if (entry.Units > 0 && action.Inventory != null)
             {
                 var recovered = Insert(action.Inventory, entry.Template, entry.Units);
                 entry.Units -= recovered;
-                SessionLog.Write($"action={action.TraceId} backpack-recovery item={entry.Name} units={recovered}");
+                if (SessionLog.Enabled)
+                    SessionLog.Write($"action={action.TraceId} backpack-recovery item={entry.Name} units={recovered}");
             }
             if (entry.Units <= 0) return;
 
@@ -152,7 +154,8 @@ namespace Homestead
         private static void Drop(ItemDrop.ItemData template, int units)
         {
             var player = Player.m_localPlayer;
-            SessionLog.Write($"drop-fallback item={template.m_shared.m_name} units={units}");
+            if (SessionLog.Enabled)
+                SessionLog.Write($"drop-fallback item={template.m_shared.m_name} units={units}");
             var position = player ? player.transform.position : Vector3.zero;
             if (!player || !template.m_dropPrefab)
             {

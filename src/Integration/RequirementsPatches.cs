@@ -129,9 +129,9 @@ namespace Homestead
         // before it go through SetupRequirement on every frame and need nothing.
         [HarmonyPostfix]
         [HarmonyPatch(typeof(Hud), "SetupPieceInfo")]
-        private static void Hud_SetupPieceInfo_Postfix(Hud __instance, Piece piece)
+        private static void Hud_SetupPieceInfo_Postfix(Hud __instance, Piece piece, SupplyScope.Frame __state)
         {
-            if (!piece || !piece.m_craftingStation) return;
+            if (!__state.Raised || !piece || !piece.m_craftingStation) return;
             var rows = __instance.m_requirementItems;
             var index = piece.m_resources.Length;
             if (index >= rows.Length || !rows[index]) return;

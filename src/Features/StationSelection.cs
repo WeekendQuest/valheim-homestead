@@ -136,7 +136,8 @@ namespace Homestead
             Remember(station, item, Stock(item));
             index = next;
             options = available.Length;
-            SessionLog.Write($"station={station.gameObject.name} selected={item} available={quantity} option={index + 1}/{options}");
+            if (SessionLog.Enabled)
+                SessionLog.Write($"station={station.gameObject.name} selected={item} available={quantity} option={index + 1}/{options}");
             player.Message(MessageHud.MessageType.TopLeft, Localization.instance.Localize(item) + $" ({quantity})");
         }
     }
