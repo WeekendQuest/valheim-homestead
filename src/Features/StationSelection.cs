@@ -64,14 +64,14 @@ namespace Homestead
             return null;
         }
 
-        internal static string Prompt() => Localization.instance.Localize("[Shift + $KEY_Use] Choose chest ingredient");
+        internal static string Prompt() => Localization.instance.Localize("[Shift + $KEY_Use] Choose nearby ingredient");
 
         internal static string Hover(Component station)
         {
             if (For(station) == null) return Prompt();
             var item = Localization.instance.Localize(selected);
             var position = quantity > 0 && options > 1 ? $"   {index + 1}/{options}" : "";
-            return $"Chest: {item} ({quantity}){position}\n{Prompt()}";
+            return $"Nearby: {item} ({quantity}){position}\n{Prompt()}";
         }
 
         internal static void Remember(Component station, string item, int left, SupplyAction action = null)
@@ -106,7 +106,7 @@ namespace Homestead
             var view = station.GetComponent<ZNetView>();
             if (!view || !view.IsValid() || !view.IsOwner() || SupplyTransfer.Current != null || InventoryMoves.InProgress)
             {
-                player.Message(MessageHud.MessageType.TopLeft, "Chest supply unavailable at this station.");
+                player.Message(MessageHud.MessageType.TopLeft, "Nearby supply unavailable at this station.");
                 return;
             }
             var names = station switch
@@ -118,7 +118,7 @@ namespace Homestead
             };
             if (names.Any(name => SupplyTransfer.CountRaw(player.GetInventory(), name, -1) > 0))
             {
-                player.Message(MessageHud.MessageType.TopLeft, "Backpack ingredients take priority. Store them to choose from chests.");
+                player.Message(MessageHud.MessageType.TopLeft, "Backpack ingredients take priority. Store them to choose from nearby storage.");
                 return;
             }
 
@@ -129,7 +129,7 @@ namespace Homestead
             if (next < 0)
             {
                 if (For(station) != null) Empty(player);
-                else player.Message(MessageHud.MessageType.TopLeft, "No compatible ingredients in nearby chests.");
+                else player.Message(MessageHud.MessageType.TopLeft, "No compatible ingredients in nearby storage.");
                 return;
             }
             var item = available[next];

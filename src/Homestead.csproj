@@ -3,7 +3,7 @@
     <TargetFramework>net471</TargetFramework>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <LangVersion>latest</LangVersion>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PublishRepositoryUrl>false</PublishRepositoryUrl>
     <Authors>WeekendQuest</Authors>

@@ -9,7 +9,7 @@ namespace Homestead
         [HarmonyPatch(typeof(Container), nameof(Container.GetHoverText))]
         private static void AppendChestStatus(Container __instance, ref string __result)
         {
-            if (Plugin.Active && !string.IsNullOrEmpty(__result) && ChestDiscovery.Supported(__instance))
+            if (Plugin.Active && !string.IsNullOrEmpty(__result) && StorageSource.TryResolve(__instance, out _))
             {
                 var distance = Vector3.Distance(Player.m_localPlayer.transform.position, __instance.transform.position);
                 __result += ChestStatus.Hover(distance, ChestStatus.Assess(Player.m_localPlayer, __instance, distance));

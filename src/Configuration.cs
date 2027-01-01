@@ -12,7 +12,7 @@ namespace Homestead
                 "Include discovery, preview and station details for in-game testing").Value;
             if (Config.Bind("Diagnostics", "SessionLogs", false, "Local transfer log per launch").Value)
                 SessionLog.Open(System.IO.Path.Combine(Paths.BepInExRootPath, "HomesteadLogs"), s => Log.LogWarning(s), detailed);
-            Range = Mathf.Clamp(Config.Bind("Supply", "RangeMetres", 10, "Chest range from player, 1–20 m").Value, 1, 20);
+            Range = Mathf.Clamp(Config.Bind("Supply", "RangeMetres", 10, "Storage range from player, 1–20 m").Value, 1, 20);
             compatibility = AchievementSettings.Read(Config);
         }
     }

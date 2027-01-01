@@ -55,11 +55,27 @@ namespace Homestead
         public static readonly Localization instance = new();
         public string Localize(string text) => text;
     }
+    interface IMonoUpdater { }
+    class Ship : Entity, IMonoUpdater
+    {
+        public Container Cargo;
+        public T GetComponentInChildren<T>() where T : class => Cargo as T;
+    }
+    class Vagon : Entity { public Container m_container; }
+    class TombStone : Entity { }
+    class ZDOID { }
+    class ZDO { public readonly ZDOID m_uid = new(); }
     class ZNetView : Entity
     {
+        public Piece Piece = new();
+        public Entity Vehicle;
+        public T GetComponent<T>() where T : class => Piece as T ?? Vehicle as T;
         public bool Owner = true;
         public bool IsOwner() => Owner;
-        public bool IsValid() => true;
+        readonly ZDO data = new();
+        public ZDO GetZDO() => data;
+        public bool Valid = true;
+        public bool IsValid() => Valid;
     }
     class InventoryGui
     {
@@ -91,7 +107,11 @@ namespace Homestead
     }
     class Container : Entity
     {
+        public string m_name = "$piece_chestwood";
+        public ZNetView View = new(), m_rootObjectOverride;
+        public T GetComponent<T>() where T : class => View as T ?? View?.GetComponent<T>();
         public bool accessible = true;
+        public bool IsInUse() => !accessible;
         readonly Inventory inventory = new();
         public Inventory GetInventory() => inventory;
     }
@@ -114,6 +134,9 @@ namespace Homestead
     }
     class Piece : Entity
     {
+        public string m_name = "";
+        public bool Placed = true;
+        public bool IsPlacedByPlayer() => Placed;
         public Requirement[] m_resources = { new() };
         public class Requirement
         {
@@ -165,6 +188,7 @@ namespace Homestead
         internal static string Toggle(Container chest) => throw new NotSupportedException();
         internal static void Reset(bool clearExclusions = false)
         {
+            if (clearExclusions) StorageSource.ClearExclusions();
             StationSelection.Reset();
             SupplyContainers.Clear();
             ChestStatus.Clear();
@@ -190,8 +214,8 @@ namespace Homestead
     }
     static class ContainerAccess
     {
-        public static string Refusal(Player p, Container c) => c.accessible ? null : "in use";
-        public static bool CanWriteContainer(Player p, Container c) => Vector3.Distance(p.position, c.position) <= Plugin.Range && c.accessible && Plugin.Candidates.Contains(c) && Plugin.Active;
+        public static string Refusal(Player p, Container c) => StorageSource.Refusal(c);
+        public static bool CanWriteContainer(Player p, Container c) => Vector3.Distance(p.position, c.position) <= Plugin.Range && Refusal(p, c) == null && Plugin.Candidates.Contains(c) && Plugin.Active;
         public static bool TryPrepareContainerMutation(Player p, Container c) => CanWriteContainer(p, c);
         public static bool HoldsUnloadableItems(Container c, out bool reused) { reused = false; return false; }
         public static int CountStock(Container c, string name, int quality) => c.GetInventory().GetAllItems()

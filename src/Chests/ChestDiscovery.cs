@@ -5,42 +5,27 @@ namespace Homestead
 {
     internal static class ChestDiscovery
     {
-        private static readonly HashSet<ZDOID> Exclusions = new();
         private static readonly HashSet<Container> Candidates = new();
         private static readonly int PieceMask = LayerMask.GetMask("piece", "piece_nonsolid");
+        private static readonly List<Vagon> Carts =
+            HarmonyLib.AccessTools.Field(typeof(Vagon), "m_instances")?.GetValue(null) as List<Vagon> ?? new();
         private static Vector3 origin;
         private static float scannedAt = float.NegativeInfinity;
 
-        internal static bool Supported(Container chest)
-        {
-            if (!chest) return false;
-            var piece = chest.GetComponent<Piece>();
-            return piece && piece.IsPlacedByPlayer() && (ChestName(chest.m_name) || ChestName(piece.m_name));
-        }
-
-        private static bool ChestName(string name) => name is "$piece_chestwood" or "$piece_chest"
-            or "$piece_chestblackmetal" or "$piece_chestprivate" or "$piece_charredchest"
-            or "$piece_chestbarrel" or "$piece_chestgrausten" or "$piece_chestwarderobe";
-
-        internal static bool Excluded(ZNetView view) => Exclusions.Contains(view.GetZDO().m_uid);
-
         internal static string Toggle(Container chest)
         {
-            var view = chest ? chest.GetComponent<ZNetView>() : null;
-            if (!Supported(chest) || !view || !view.IsValid()) return "Point at a player-built chest";
-            var id = view.GetZDO().m_uid;
-            bool restored = Exclusions.Remove(id);
-            if (!restored) Exclusions.Add(id);
+            if (!StorageSource.TryResolve(chest, out var view)) return "Point at a player-built chest or cargo hold";
+            bool excluded = StorageSource.ToggleExclusion(view);
             Reset();
             if (SessionLog.Enabled)
-                SessionLog.Write($"chest={chest.GetHashCode()} excluded={!restored} exclusions={Exclusions.Count}");
-            return restored ? "Chest exclusion removed" : "Chest excluded";
+                SessionLog.Write($"chest={chest.GetHashCode()} excluded={excluded}");
+            return excluded ? "Storage excluded" : "Storage exclusion removed";
         }
 
         internal static void Reset(bool clearExclusions = false)
         {
             StationSelection.Reset();
-            if (clearExclusions) Exclusions.Clear();
+            if (clearExclusions) StorageSource.ClearExclusions();
             scannedAt = float.NegativeInfinity;
             Candidates.Clear();
             ChestStatus.Clear();
@@ -61,8 +46,10 @@ namespace Homestead
                 foreach (var hit in hits)
                 {
                     var chest = hit.GetComponentInParent<Container>();
-                    if (Supported(chest)) Candidates.Add(chest);
+                    if (StorageSource.TryResolve(chest, out _)) Candidates.Add(chest);
                 }
+                StorageSource.AddCargo(Candidates, position, Plugin.Range + DiscoveryPolicy.Padding,
+                    Carts, Ship.Instances);
                 origin = position;
                 scannedAt = Time.time;
                 if (SessionLog.Enabled)

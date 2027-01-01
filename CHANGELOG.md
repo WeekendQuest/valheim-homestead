@@ -1,5 +1,9 @@
 # Homestead changelog
 
+## 0.4.2
+
+- Craft, build and feed stations from player-built carts and ships within supply range. Aim at the cargo compartment and press Ctrl + F8 to exclude or restore it. World-generated chests remain excluded.
+
 ## 0.4.1
 
 - Homestead does less work while you explore or fight. The chest overlay runs only for inventory and hammer previews. F8 now stops supply updates immediately.

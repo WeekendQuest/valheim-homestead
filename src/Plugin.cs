@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Homestead
 {
-    [BepInPlugin(Id, "Homestead", "0.4.1")]
+    [BepInPlugin(Id, "Homestead", "0.4.2")]
     [BepInIncompatibility("net.eidee.valheim.automatics")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
@@ -33,7 +33,7 @@ namespace Homestead
                 ready = true;
                 if (SessionLog.Enabled)
                     SessionLog.Write($"ready version={Info.Metadata.Version} range={Range}m");
-                Log.LogInfo("Homestead ready. Press F8 to enable nearby chest supply.");
+                Log.LogInfo("Homestead ready. Press F8 to enable nearby supply.");
             }
             catch (Exception ex)
             {

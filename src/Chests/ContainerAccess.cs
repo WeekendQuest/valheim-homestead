@@ -18,21 +18,16 @@ namespace Homestead
         // Never claim ownership. The normal open/close interaction is left to the player.
         internal static string Refusal(Player player, Container chest)
         {
-            if (!player || !chest || chest.GetComponent<Piece>()?.IsPlacedByPlayer() != true ||
-                chest.GetComponentInParent<Vagon>() || chest.GetComponentInParent<Ship>() ||
-                chest.GetComponent<TombStone>()) return "unsupported container";
-            if (chest.IsInUse()) return "in use";
-            var view = chest.GetComponent<ZNetView>();
-            if (!view || !view.IsValid() || view.GetZDO() == null) return "invalid network object";
-            if (ChestDiscovery.Excluded(view)) return "excluded";
-            if (!view.IsOwner()) return "not locally owned";
+            if (!player) return "access denied";
+            var refusal = StorageSource.Refusal(chest);
+            if (refusal != null) return refusal;
             var pos = chest.transform.position;
             if (player.GetPlayerID() == 0 || !Check(chest, player.GetPlayerID())) return "access denied";
             return PrivateArea.CheckAccess(pos, 0f, false, false) ? null : "ward denied";
         }
 
         private static bool CanWriteContainer(Player player, Container chest) =>
-            Plugin.Active && player && chest && ChestDiscovery.Supported(chest) &&
+            Plugin.Active && player && chest &&
             ChestStatus.Assess(player, chest, Vector3.Distance(player.transform.position, chest.transform.position)) == null;
 
         internal static bool TryPrepareContainerMutation(Player player, Container chest) =>
@@ -61,7 +56,8 @@ namespace Homestead
         private static bool LoadAndValidate(Container chest, bool preview, out bool reused)
         {
             reused = false;
-            var saved = chest.GetComponent<ZNetView>().GetZDO().GetByteArray(ZDOVars.s_items);
+            if (!StorageSource.TryResolve(chest, out var view)) return false;
+            var saved = view.GetZDO().GetByteArray(ZDOVars.s_items);
             long units = 0;
             if (saved != null)
             {

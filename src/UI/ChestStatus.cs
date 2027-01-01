@@ -58,9 +58,9 @@ namespace Homestead
 
         internal static void FinishScan()
         {
-            Summary = Entries.Count == 0 ? $"No chests nearby ({Plugin.Range} m)" :
-                $"Chests   {Entries.Count} nearby    {InRange} in range    {Available} available\n" +
-                $"Nearest chest   {Distance(nearest)} / {Plugin.Range} m";
+            Summary = Entries.Count == 0 ? $"No storage nearby ({Plugin.Range} m)" :
+                $"Storage   {Entries.Count} nearby    {InRange} in range    {Available} available\n" +
+                $"Nearest   {Distance(nearest)} / {Plugin.Range} m";
         }
 
         internal static string Hover(float distance, string reason)

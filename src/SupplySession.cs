@@ -74,14 +74,14 @@ namespace Homestead
         {
             if (InventoryGui.IsVisible())
             {
-                Notify("F8 ignored. Close the inventory or chest first.");
+                Notify("F8 ignored. Close the inventory or storage first.");
                 return;
             }
 
             if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
             {
                 ChestDiscovery.Reset(true);
-                Notify("Chest exclusions cleared");
+                Notify("Storage exclusions cleared");
                 return;
             }
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
@@ -98,7 +98,7 @@ namespace Homestead
                 SetMode("inactive");
                 StockText.RestoreAll();
             }
-            Notify(supply ? $"Nearby chest supply on ({Range} m)" : "Chest supply off");
+            Notify(supply ? $"Nearby supply on ({Range} m)" : "Nearby supply off");
         }
 
         static void Notify(string message)

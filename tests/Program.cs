@@ -69,6 +69,83 @@ static void Run(string name, Action<Player, Inventory> test, bool enableSupply =
     Check(!Plugin.Active && !overlay.enabled, "Changing worlds resets supply and hides the overlay");
 }
 
+static Container Cargo(Entity vehicle, Vector3 position) => new()
+{
+    Parent = vehicle, position = position, View = null, m_name = "cargo",
+    m_rootObjectOverride = new ZNetView { Vehicle = vehicle }
+};
+
+Run("Nearby storage", (p, pack) =>
+{
+    var chest = Chest(5, 1);
+    Check(StorageSource.TryResolve(chest, out _), "Player-built chests remain eligible");
+    chest.View.Piece.Placed = false;
+    Check(!StorageSource.TryResolve(chest, out _), "A world chest is excluded even with a recognised chest name");
+    Plugin.Candidates.Clear();
+
+    var cart = new Vagon();
+    var ship = new Ship();
+    var hold = ship.Cargo = Cargo(ship, new Vector3(6, 8));
+    var box = cart.m_container = Cargo(cart, new Vector3(3));
+    hold.GetInventory().AddItem(new() { m_stack = 3 });
+    box.GetInventory().AddItem(new() { m_stack = 2 });
+    // The same cart can appear in both collider hits and the vehicle registry.
+    Plugin.Candidates.Add(box);
+    StorageSource.AddCargo(Plugin.Candidates, p.position, 12, new() { cart }, new() { ship });
+    Check(Plugin.Candidates.Count == 2 && StorageSource.TryResolve(hold, out var resolved) && resolved == hold.m_rootObjectOverride &&
+        SupplyContainers.Count(p, "Wood", -1, true) == 5, "Cart counted once and ship included at exactly 10 m");
+    var action = SupplyTransfer.Begin(p);
+    Check(BuildingSupply.EnsurePieceRequirements(action, new Piece()) && pack.Wood == 4 &&
+        box.GetInventory().Wood == 0 && hold.GetInventory().Wood == 1, "Build uses nearest cart then ship");
+    SupplyTransfer.End(action, true);
+    Check(box.GetInventory().Wood == 2 && hold.GetInventory().Wood == 3, "Cancelled build refunds both vehicles");
+    hold.position = new Vector3(6, 8.1f);
+    Check(SupplyContainers.Eligible(p, "test").SequenceEqual(new[] { box }), "Moving ship leaves range during cached discovery");
+    hold.position = new Vector3(6, 8);
+    Check(SupplyContainers.Eligible(p, "test").SequenceEqual(new[] { box, hold }), "Returning ship re-enters range without a rescan");
+});
+
+Run("Cargo access and exclusions", (p, pack) =>
+{
+    var cart = new Vagon();
+    var ship = new Ship();
+    var hold = ship.Cargo = Cargo(ship, new Vector3(2));
+    var box = cart.m_container = Cargo(cart, new Vector3(3));
+    hold.GetInventory().AddItem(new() { m_stack = 1 });
+    StorageSource.AddCargo(Plugin.Candidates, p.position, 12, new() { cart }, new() { ship });
+    var root = hold.m_rootObjectOverride;
+    root.Owner = false;
+    Check(StorageSource.Refusal(hold) == "not locally owned" &&
+        SupplyContainers.PrepareSource(p, hold, "Wood", -1) == null, "Remote ship ownership prevents withdrawal");
+    root.Owner = true;
+    root.Valid = false;
+    Check(!StorageSource.TryResolve(hold, out _), "Reject invalid cargo network object");
+    root.Valid = true;
+    hold.accessible = false;
+    Check(StorageSource.Refusal(hold) == "in use", "Busy ship hold rejected");
+    hold.accessible = true;
+    Check(StorageSource.ToggleExclusion(root) && StorageSource.Refusal(hold) == "excluded" &&
+        SupplyContainers.Eligible(p, "test").SequenceEqual(new[] { box }), "Excluding the ship leaves the cart available");
+    Check(!StorageSource.ToggleExclusion(root) && StorageSource.Refusal(hold) == null, "Restoring cargo by vehicle ID");
+    StorageSource.ToggleExclusion(root);
+    StorageSource.ClearExclusions();
+    Check(StorageSource.Refusal(hold) == null, "Clearing exclusions restores vehicle access");
+    hold.Parent = new Ship();
+    Check(!StorageSource.TryResolve(hold, out _), "Reject cargo referencing a different ship");
+    hold.Parent = ship;
+    Check(!StorageSource.TryResolve(Cargo(cart, default), out _), "Reject unrelated container on cart");
+    box.m_rootObjectOverride.Piece.Placed = false;
+    Check(!StorageSource.TryResolve(box, out _), "Unplaced cart rejected");
+    root.Piece.Placed = false;
+    Check(!StorageSource.TryResolve(hold, out _), "Unplaced ship rejected");
+    root.Piece.Placed = true;
+    cart.m_container = null;
+    Plugin.Candidates.Clear();
+    hold.position = new Vector3(13);
+    StorageSource.AddCargo(Plugin.Candidates, p.position, 12, new() { cart }, new() { ship, new Ship() });
+    Check(Plugin.Candidates.Count == 0, "Skip empty vehicles and cargo outside the discovery radius");
+});
+
 Run("Building", (p, pack) =>
 {
     var outside = Chest(11, 20);
